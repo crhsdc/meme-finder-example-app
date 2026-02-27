@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meme Finder · AWS Cloud Club</title>
+    <style>
+        /* Variables de color — paleta AWS */
+        :root {
+            --bg: #131F35;
+            --orange: #FF9900;
+            --white: #FFFFFF;
+            --card-bg: #1E2E4A;
+            --card-border: #2A3F60;
+            --text-muted: #8899BB;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--white);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Header ── */
+        header {
+            background: linear-gradient(135deg, #0F1A2E, #1A2F4A);
+            border-bottom: 3px solid var(--orange);
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        header h1 { font-size: 1.6rem; font-weight: 700; }
+        header h1 span { color: var(--orange); }
+
+        .badge {
+            background: var(--orange);
+            color: #000;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 20px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ── Búsqueda ── */
+        .search-section {
+            padding: 40px 32px 20px;
+            text-align: center;
+        }
+
+        .search-box {
+            display: flex;
+            max-width: 560px;
+            margin: 0 auto 16px;
+            gap: 8px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 14px 20px;
+            border: 2px solid var(--card-border);
+            border-radius: 10px;
+            background: var(--card-bg);
+            color: var(--white);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input::placeholder { color: var(--text-muted); }
+        .search-box input:focus { border-color: var(--orange); }
+
+        .search-box button {
+            padding: 14px 24px;
+            background: var(--orange);
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            font-family: inherit;
+        }
+
+        .search-box button:hover { opacity: 0.9; transform: translateY(-1px); }
+        .search-box button:active { transform: translateY(0); }
+
+        /* ── Tags sugeridos ── */
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .tags span { font-size: 0.8rem; color: var(--text-muted); align-self: center; }
+
+        .tag {
+            padding: 6px 14px;
+            background: transparent;
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .tag:hover {
+            border-color: var(--orange);
+            color: var(--orange);
+            background: rgba(255, 153, 0, 0.08);
+        }
+
+        /* ── Info de resultados ── */
+        #results-info {
+            text-align: center;
+            padding: 12px 32px 0;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            min-height: 32px;
+        }
+
+        #results-info.fallback { color: var(--orange); }
+
+        /* ── Grid ── */
+        main { flex: 1; padding: 20px 32px; }
+
+        .meme-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        /* ── Card ── */
+        .meme-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            overflow: hidden;
+            transition: transform 0.2s, border-color 0.2s;
+            position: relative;
+        }
+
+        .meme-card:hover { transform: scale(1.03); border-color: var(--orange); }
+
+        .meme-card img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            display: block;
+        }
+
+        .meme-name {
+            padding: 8px 10px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Tooltip con el nombre completo — puro CSS, sin JavaScript */
+        .tooltip {
+            position: absolute;
+            bottom: calc(100% - 36px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.88);
+            color: var(--white);
+            font-size: 0.8rem;
+            padding: 6px 10px;
+            border-radius: 6px;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 10;
+        }
+
+        .meme-card:hover .tooltip { opacity: 1; }
+
+        /* ── Spinner ── */
+        .loading {
+            display: flex;
+            justify-content: center;
+            padding: 60px;
+            grid-column: 1 / -1;
+        }
+
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid var(--card-border);
+            border-top-color: var(--orange);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Estado vacío / error ── */
+        .empty {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 60px;
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        /* ── Footer ── */
+        footer {
+            border-top: 1px solid var(--card-border);
+            padding: 16px 32px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        footer a { color: var(--orange); text-decoration: none; }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .meme-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 480px) {
+            header { flex-direction: column; gap: 8px; text-align: center; }
+            main, .search-section, footer { padding-left: 16px; padding-right: 16px; }
+            .meme-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🔥 <span>Meme</span> Finder</h1>
+    <div class="badge">AWS Cloud Club</div>
+</header>
+
+<section class="search-section">
+    <div class="search-box">
+        <input
+            type="text"
+            id="search-input"
+            placeholder="🔍 Busca un meme..."
+            autocomplete="off"
+        />
+        <button onclick="buscar()">Go</button>
+    </div>
+    <div class="tags">
+        <span>Sugerencias:</span>
+        <button class="tag" onclick="buscarTag('drake')">drake</button>
+        <button class="tag" onclick="buscarTag('fine')">this is fine</button>
+        <button class="tag" onclick="buscarTag('brain')">expanding brain</button>
+        <button class="tag" onclick="buscarTag('panik')">panik</button>
+        <button class="tag" onclick="buscarTag('success')">success</button>
+    </div>
+</section>
+
+<div id="results-info"></div>
+
+<main>
+    <div class="meme-grid" id="grid">
+        <div class="loading"><div class="spinner"></div></div>
+    </div>
+</main>
+
+<footer>
+    🚀 Desplegado en <strong>AWS EC2</strong> · t2.micro · Free Tier &nbsp;|&nbsp;
+    Memes cortesía de <a href="https://imgflip.com" target="_blank" rel="noopener">Imgflip</a>
+</footer>
+
+<script>
+    var grid  = document.getElementById('grid');
+    var info  = document.getElementById('results-info');
+    var input = document.getElementById('search-input');
+
+    // Al cargar la página, mostrar los memes más populares
+    window.addEventListener('load', function() { cargarMemes(''); });
+
+    // Buscar al presionar Enter
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') buscar();
+    });
+
+    function buscar() {
+        cargarMemes(input.value.trim());
+    }
+
+    function buscarTag(termino) {
+        input.value = termino;
+        cargarMemes(termino);
+    }
+
+    function cargarMemes(query) {
+        // Mostrar spinner mientras cargamos
+        grid.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+        info.textContent = '';
+        info.className = '';
+
+        var url = query ? '/api/memes?q=' + encodeURIComponent(query) : '/api/memes';
+
+        fetch(url)
+            .then(function(res) {
+                if (!res.ok) throw new Error('Error ' + res.status);
+                return res.json();
+            })
+            .then(function(datos) {
+                if (datos.error) {
+                    mostrarError(datos.error);
+                } else {
+                    renderizarMemes(datos);
+                }
+            })
+            .catch(function() {
+                mostrarError('No se pudieron cargar los memes. Revisa tu conexión.');
+            });
+    }
+
+    function renderizarMemes(datos) {
+        grid.innerHTML = '';
+
+        if (!datos.memes || datos.memes.length === 0) {
+            grid.innerHTML = '<div class="empty">No encontré memes 🤷</div>';
+            return;
+        }
+
+        // Mostrar mensaje de resultados o de fallback
+        if (datos.fallback && datos.query) {
+            info.textContent = 'No encontré memes de "' + datos.query + '", pero aquí tienes los clásicos 🤷';
+            info.className = 'fallback';
+        } else if (datos.query) {
+            info.textContent = datos.total + ' resultado' + (datos.total !== 1 ? 's' : '') + ' para "' + datos.query + '"';
+        } else {
+            info.textContent = 'Los memes más populares del momento';
+        }
+
+        // Crear una card por cada meme
+        datos.memes.forEach(function(meme) {
+            var card = document.createElement('div');
+            card.className = 'meme-card';
+            card.innerHTML =
+                '<div class="tooltip">' + escapar(meme.name) + '</div>' +
+                '<img src="' + escapar(meme.url) + '" alt="' + escapar(meme.name) + '" loading="lazy" onerror="this.style.display=\'none\'" />' +
+                '<div class="meme-name">' + escapar(meme.name) + '</div>';
+            grid.appendChild(card);
+        });
+    }
+
+    function mostrarError(mensaje) {
+        grid.innerHTML = '<div class="empty">⚠️ ' + escapar(mensaje) + '</div>';
+    }
+
+    // Escapar HTML para prevenir XSS — buena práctica aunque los datos sean de una API de memes
+    function escapar(texto) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(String(texto)));
+        return div.innerHTML;
+    }
+</script>
+
+</body>
+</html>
